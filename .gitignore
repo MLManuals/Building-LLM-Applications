@@ -1,0 +1,16 @@
+# keys and secrets never go in this repository
+.env
+*.env
+*.key
+secrets*
+# files the notebooks create while running
+*.db
+*.jsonl
+news50k.npy
+baseline.json
+cheaper.json
+run*.json
+test_set.json
+chai_bot/
+__pycache__/
+.ipynb_checkpoints/
