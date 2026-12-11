@@ -204,32 +204,20 @@ for question in ["Two masala chai with oat milk and a muffin, please. How much?"
 
 import requests                                    # fetches pages from the web
 
-# weather code -> words
-CODES = {0: "clear sky", 1: "mainly clear", 2: "partly cloudy", 3: "overcast",
-         45: "fog", 51: "light drizzle", 61: "light rain", 63: "rain",   # more codes
-         65: "heavy rain", 80: "rain showers", 95: "thunderstorm"}   # a few codes
-
-def get_weather(city):                             # live weather from Open-Meteo
+def get_weather(city):                             # live weather from wttr.in
     try:                                           # the internet can fail
-        # city -> map position
-        place = requests.get("https://geocoding-api.open-meteo.com/v1/search",
-                             params={"name": city, "count": 1},   # find the city
-                             timeout=10).json()    # wait at most 10 seconds
-        if not place.get("results"):               # no such place
-            return {"error": f"no place called {city}"}   # say so
-        p = place["results"][0]                    # the best match
-        # position -> weather
-        now = requests.get("https://api.open-meteo.com/v1/forecast", params={
-            "latitude": p["latitude"], "longitude": p["longitude"],   # where
-            "current": "temperature_2m,precipitation,weather_code"},  # what
-            timeout=10).json()["current"]          # the weather right now
-    except requests.RequestException:              # no connection, or too slow
+        # one request: the city's name goes into the address
+        data = requests.get(f"https://wttr.in/{city}", params={"format": "j1"},
+                            timeout=10).json()     # wait at most 10 seconds
+        now = data["current_condition"][0]         # the weather right now
+    # no answer, or an answer in the wrong shape
+    except (requests.RequestException, ValueError, KeyError, IndexError):
         return {"error": "the weather service did not answer"}   # say so
-    return {"place": f"{p['name']}, {p['country']}",          # where
-            "temperature_c": now["temperature_2m"],          # how warm
-            "rain_mm": now["precipitation"],                 # rain in the last hour
+    return {"place": city,                         # where
+            "temperature_c": float(now["temp_C"]),       # how warm
+            "rain_mm": float(now["precipMM"]),           # rain in the last hour
             # the sky in words
-            "sky": CODES.get(now["weather_code"], f"code {now['weather_code']}")}
+            "sky": now["weatherDesc"][0]["value"].strip().lower()}
 
 print(get_weather("London"))                         # try it directly
 
@@ -283,6 +271,17 @@ for question in ["Is it raining in Lisbon right now? Do I get anything free?",
                  "If the bill is 2250 coins, what is an 18 percent tip?"]:
     print("Q:", question)                          # the question
     show("A: " + chat_with_tools(question, TOOLS, FUNCTIONS)); print()   # the answer
+
+def broken_weather(city):                          # a weather tool whose service is down
+    return {"error": "the weather service did not answer"}   # it always fails
+
+# the same tools, but the weather one is broken
+down = {"bill_total": bill_total, "get_weather": broken_weather,
+        "calculate": calculate}
+for attempt in range(3):                           # three tries at one question
+    show(f"try {attempt + 1}: " + chat_with_tools(
+        "Is it raining in Lisbon right now? Do I get anything free?",
+        TOOLS, down))                              # the weather tool is down
 
 totals = Counter()                                 # answers with tools this time
 for _ in range(8):                                 # the same 8 tries as before

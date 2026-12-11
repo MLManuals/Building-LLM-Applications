@@ -288,21 +288,14 @@ print(slot(area="Riverside"))                        # try it directly
 
 import requests                                    # for the live weather
 
-def get_weather(city):                             # live weather from Open Meteo
-    # city -> map position
-    place = requests.get("https://geocoding-api.open-meteo.com/v1/search",
-                         # wait at most 10 s
-                         params={"name": city, "count": 1}, timeout=10).json()
-    if not place.get("results"):                   # no such place
-        return {"error": f"no place called {city}"}   # say so
-    p = place["results"][0]                        # the best match
-    # position -> weather
-    now = requests.get("https://api.open-meteo.com/v1/forecast", params={
-        "latitude": p["latitude"], "longitude": p["longitude"],   # where
-        "current": "precipitation,temperature_2m"}, timeout=10).json()["current"]
+def get_weather(city):                             # live weather from wttr.in
+    # one request, wait at most 10 s
+    data = requests.get(f"https://wttr.in/{city}", params={"format": "j1"},
+                        timeout=10).json()         # the answer as a dictionary
+    now = data["current_condition"][0]             # the weather right now
     # the facts the model needs
-    return {"city": p["name"], "rain_mm": now["precipitation"],
-            "temperature_c": now["temperature_2m"]}
+    return {"city": city, "rain_mm": float(now["precipMM"]),
+            "temperature_c": float(now["temp_C"])}
 
 def safe_weather(city):                            # weather, with retries
     for attempt in range(3):                       # up to three attempts

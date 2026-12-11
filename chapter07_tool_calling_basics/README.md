@@ -9,6 +9,6 @@ This folder holds the code for Chapter 7 of *Building LLM Applications*, the nin
 
 **Choosing a model.** The notebook's first step asks whether you have an API key. With a key from Anthropic (Claude), OpenAI or Google Gemini, it reads the key from Colab Secrets or asks you to paste it, hidden. Without a key, it starts a free open model, Qwen2.5 1.5B Instruct, on your own computer with `transformers serve`, which needs no account (about 3 GB downloaded the first time; a GPU runtime makes it much faster).
 
-The weather tool calls Open Meteo, a free weather service that needs no key, so this chapter needs an internet connection.
+The weather tool calls wttr.in, a free weather service that needs no key, so this chapter needs an internet connection.
 
 Model answers vary from run to run and from model to model, so your output will not match the book word for word, but it will make the same points.
