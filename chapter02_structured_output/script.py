@@ -132,26 +132,32 @@ except Exception as e:                        # Claude refuses the setting
     print(type(e).__name__, e.status_code)    # the kind of error and its code
     print(e.message)                          # what the service said
 
-for order_text in orders:                     # the same three orders
-    response = client.chat.completions.create(   # send each one
-        model=MODEL,                          # which model answers
-        # ask for JSON, without saying what shape it should have
-        messages=[{"role": "user", "content": "Turn this order into JSON: "
-                   + order_text}],
-        response_format={"type": "json_object"})   # JSON mode: valid JSON only
-    data = json.loads(response.choices[0].message.content)  # always parses
-    show(json.dumps(data))                    # print it, wrapped
-    print()                                   # a blank line between
+if "anthropic.com" in os.environ["LLM_BASE_URL"]:             # Claude has no JSON mode
+    print("Claude has no JSON mode (see the error above), so this cell is skipped.")
+else:
+    for order_text in orders:                     # the same three orders
+        response = client.chat.completions.create(   # send each one
+            model=MODEL,                          # which model answers
+            # ask for JSON, without saying what shape it should have
+            messages=[{"role": "user", "content": "Turn this order into JSON: "
+                       + order_text}],
+            response_format={"type": "json_object"})   # JSON mode: valid JSON only
+        data = json.loads(response.choices[0].message.content)  # always parses
+        show(json.dumps(data))                    # print it, wrapped
+        print()                                   # a blank line between
 
-for order_text in orders:                    # the same three orders
-    response = client.chat.completions.create(   # send each one
-        model=MODEL,                         # which model answers
-        messages=[{"role": "system", "content": ASK_JSON},   # shape described
-                  {"role": "user", "content": order_text}],  # the order
-        response_format={"type": "json_object"})             # JSON mode
-    data = json.loads(response.choices[0].message.content)  # read the JSON
-    show(json.dumps(data))                   # print it, wrapped
-    print()                                  # a blank line between
+if "anthropic.com" in os.environ["LLM_BASE_URL"]:             # Claude has no JSON mode
+    print("Claude has no JSON mode (see the error above), so this cell is skipped.")
+else:
+    for order_text in orders:                    # the same three orders
+        response = client.chat.completions.create(   # send each one
+            model=MODEL,                         # which model answers
+            messages=[{"role": "system", "content": ASK_JSON},   # shape described
+                      {"role": "user", "content": order_text}],  # the order
+            response_format={"type": "json_object"})             # JSON mode
+        data = json.loads(response.choices[0].message.content)  # read the JSON
+        show(json.dumps(data))                   # print it, wrapped
+        print()                                  # a blank line between
 
 from pydantic import BaseModel             # describes the shape of data
 

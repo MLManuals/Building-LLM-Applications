@@ -188,12 +188,17 @@ JUDGE_RULES = ("You grade answers from a chai shop's helper bot. Compare the "
     'sentence"}')                                  # the judge's instructions
 
 def judge(question, reference, reply):             # the model grades one answer
-    text = ask([{"role": "system", "content": JUDGE_RULES},   # the grading rules
-                {"role": "user", "content": f"Question: {question}\n"    # the case
-                 # and the answer
-                 f"Reference: {reference}\nBot's answer: {reply}"}])
-    # models sometimes add words or fences around JSON, so keep only the braces
-    return json.loads(re.search(r"\{.*\}", text, re.S).group())   # verdict and reason
+    for attempt in range(3):                       # a broken reply gets two more tries
+        text = ask([{"role": "system", "content": JUDGE_RULES},   # the grading rules
+                    {"role": "user", "content": f"Question: {question}\n"   # the case
+                     # and the answer
+                     f"Reference: {reference}\nBot's answer: {reply}"}])
+        # models sometimes add words or fences around JSON, so keep only the braces
+        try:
+            return json.loads(re.search(r"\{.*\}", text, re.S).group())   # verdict, reason
+        except (AttributeError, json.JSONDecodeError):   # no braces, or broken JSON
+            continue                               # ask the judge again
+    return {"verdict": "incorrect", "reason": "the judge gave no usable verdict"}
 
 for case, r in zip(TEST_SET, baseline):            # grade every answer
     r["judge"] = judge(case["q"], case["ref"], r["reply"])   # ask the judge
