@@ -166,7 +166,7 @@ TESTS = [
     ("Is anything free when it rains?", "free ginger biscuit",
      ["biscuit"]),                                                         # rain
     ("What does a new helper do on the first day?", "watching Leo",
-     ["ravi"]),                                                            # staff
+     ["leo"]),                                                             # staff
     ("How do I settle a monthly account?", "first Sunday of every month",
      ["first sunday"])]                                                    # accounts
 
@@ -180,7 +180,7 @@ TESTS += [                                         # ten harder questions
      ["gluten", "wheat"]),                                                 # gluten
     ("Can I get Wi-Fi there?", "no wifi", WIFI),                           # seating
     ("When do you shut on a Sunday?", "9 pm", ["9"]),                      # hours
-    ("Will you be open late during the monsoon?", "open an hour late",
+    ("Will you be open late during a storm?", "open an hour late",
      ["late"]),                                                            # rain
     ("Is there room for a group of fifteen?", "twelve seats",
      ["twelve", "12"]),                                                    # seats
