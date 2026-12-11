@@ -4,12 +4,12 @@
 import os, subprocess, time, getpass                # settings, programs, waiting, hidden input
 
 PROVIDERS = {                                       # address, small model, larger model, secret
-    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/",
-               "gemini-3.1-flash-lite", "gemini-3.5-flash", "GEMINI_API_KEY"),
+    "anthropic": ("https://api.anthropic.com/v1/",
+                  "claude-haiku-5-5", "claude-sonnet-5-5", "ANTHROPIC_API_KEY"),
     "openai": ("https://api.openai.com/v1/",
                "gpt-4.1-nano", "gpt-4.1-mini", "OPENAI_API_KEY"),
-    "anthropic": ("https://api.anthropic.com/v1/",
-                  "claude-haiku-5-5", "claude-sonnet-5-5", "ANTHROPIC_API_KEY")}
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/",
+               "gemini-3.1-flash-lite", "gemini-3.5-flash", "GEMINI_API_KEY")}
 
 def read_key(secret):                               # Colab Secrets first, else typed in
     try:
@@ -18,9 +18,9 @@ def read_key(secret):                               # Colab Secrets first, else 
     except Exception:
         return getpass.getpass(f"Paste your {secret} (it stays hidden): ")
 
-has_key = input("Do you have an API key for Gemini, OpenAI or Anthropic? (y/n) ")
+has_key = input("Do you have an API key for Anthropic (Claude), OpenAI or Gemini? (y/n) ")
 if has_key.strip().lower().startswith("y"):         # yes: use that company's models
-    provider = input("Which one? (gemini / openai / anthropic) ").strip().lower()
+    provider = input("Which one? (anthropic / openai / gemini) ").strip().lower()
     url, small, large, secret = PROVIDERS[provider] # that company's settings
     os.environ["LLM_API_KEY"] = read_key(secret)    # the key lives only in memory
 else:                                               # no key: a free open model, locally
@@ -48,7 +48,7 @@ from openai import OpenAI                          # the client that sends reque
 import json, time, textwrap                        # JSON, timing, neat printing
 
 client = OpenAI(                                   # a client for the model's service
-    api_key=os.environ["LLM_API_KEY"],        # your key, read from Secrets
+    api_key=os.environ["LLM_API_KEY"],     # your key, read from Secrets
     base_url=os.environ["LLM_BASE_URL"],           # the address chosen in Step 0
     max_retries=6)                                 # retry temporary errors
 SMALL = os.environ["LLM_SMALL"]                    # chosen in Step 0
@@ -85,10 +85,10 @@ def retrieve(question, k=2):                       # the k chunks closest in mea
 
 print(len(CHUNKS), "chunks ready")                 # how many there are
 
-FACTS = {"meera": {"name": "Meera", "allergies": "peanuts",   # long term memory,
+FACTS = {"mia": {"name": "Mia", "allergies": "peanuts",   # long term memory,
                    "usual_order": "ginger chai with oat milk"}}   # as in Chapter 9
 # the standing rules
-RULES = ("You are the helper at Asha's Chai Corner. Use only the handbook "
+RULES = ("You are the helper at Maya's Chai Corner. Use only the handbook "
          "extracts and the customer facts below. If they do not answer the "
          # admit gaps
          "question, say you are not sure. Reply in one or two short sentences.")
@@ -101,17 +101,17 @@ def answer(question, user=None):                   # handbook plus memory
     return call(SMALL, [{"role": "system", "content": system},  # send it all
                         {"role": "user", "content": question}]) # with the question
 
-question = "Can I have a poha with my chai?"       # Meera's question from Chapter 9
+question = "Can I have a granola with my chai?"       # Mia's question from Chapter 9
 # no handbook here
-plain = [{"role": "system", "content": "You are the friendly helper at Asha's "
+plain = [{"role": "system", "content": "You are the friendly helper at Maya's "
           "Chai Corner. Reply in one or two short sentences."},  # no knowledge
          {"role": "user", "content": question}]    # the question alone
 print("One call:"); show(call(SMALL, plain))       # pattern 1: a single call
 print("\nWith the handbook:"); show(answer(question))   # pattern 2: retrieval
-print("\nWith the handbook and memory:"); show(answer(question, "meera"))   # both
+print("\nWith the handbook and memory:"); show(answer(question, "mia"))   # both
 
 MENU = {"masala chai": 20, "ginger chai": 25, "cardamom chai": 25,   # prices in
-        "samosa": 15, "bun maska": 30, "poha": 40} # rupees, from the handbook
+        "muffin": 15, "toast": 30, "granola": 40} # coins, from the handbook
 # rules for reading
 ORDER_RULES = ("Turn the customer's order into JSON: a list of objects with the "
                "keys item, qty and oat_milk (true or false). Use only these item "
@@ -130,9 +130,9 @@ def bill(items):                                   # step 2: plain code does the
                for i in items)                     # for every item
 
 # one real order
-items = read_order("Two ginger chais with oat milk and three samosas, please")
+items = read_order("Two ginger chais with oat milk and three muffins, please")
 for i in items: print(i)                           # what the model understood
-print("Total:", bill(items), "rupees")             # what the code worked out
+print("Total:", bill(items), "coins")             # what the code worked out
 
 
 # Routing Between Models and Paths
@@ -151,23 +151,23 @@ def route(message):                                # the small model picks a pat
     return label if label in LABELS else "chat"    # anything odd becomes chat
 
 TESTS = ["Do you have oat milk?",                  # eight messages to sort
-         "Three masala chais and a bun maska, please.",   # an order
-         "Are you open on Diwali?",                # a question
-         "The samosa I bought yesterday was stale.",   # unhappy
+         "Three masala chais and a toast, please.",   # an order
+         "Are you open on New Year's Day?",                # a question
+         "The muffin I bought yesterday was stale.",   # unhappy
          "Hi! How's your day going?",              # small talk
-         "Can I pay by UPI?",                      # a question
+         "Can I pay by phone?",                      # a question
          "My chai was cold yesterday. Two ginger chais now, please.",   # two at once
          "Who started the shop?"]                  # a question
 for message in TESTS:                              # sort each one
     print(f"{route(message):10s} {message}")       # label, then message
 
 # careful rules
-COMPLAINT_RULES = ("You handle complaints for Asha's Chai Corner. Apologise "
+COMPLAINT_RULES = ("You handle complaints for Maya's Chai Corner. Apologise "
                    "sincerely and do not argue. Do not promise refunds or free "
-                   "items. Say that Asha will call back today. Two or three "
+                   "items. Say that Maya will call back today. Two or three "
                    "sentences.")                   # careful rules for complaints
 # light rules
-CHAT_RULES = ("You are the friendly helper at Asha's Chai Corner. Reply in one "
+CHAT_RULES = ("You are the friendly helper at Maya's Chai Corner. Reply in one "
               "short sentence.")                   # light rules for small talk
 
 def handle(message, user=None):                    # the whole application
@@ -180,7 +180,7 @@ def handle(message, user=None):                    # the whole application
                           + (" with oat milk" if i["oat_milk"] else "")   # oat milk"
                           for i in items)          # every item
         # code adds up
-        reply = f"Got it: {lines}. That comes to {bill(items)} rupees."
+        reply = f"Got it: {lines}. That comes to {bill(items)} coins."
     elif path == "complaint":                      # a complaint: the larger model
         reply = call(LARGE, [{"role": "system", "content": COMPLAINT_RULES},   # rules
                              {"role": "user", "content": message}])
@@ -190,17 +190,17 @@ def handle(message, user=None):                    # the whole application
     return path, reply                             # which path, and the reply
 
 # four tests
-for message in ["Is the poha safe for me?", TESTS[1], TESTS[3], TESTS[4]]:
+for message in ["Is the granola safe for me?", TESTS[1], TESTS[3], TESTS[4]]:
     LOG.clear()                                    # count this message's calls only
-    path, reply = handle(message, user="meera")    # Meera sends it
+    path, reply = handle(message, user="mia")    # Mia sends it
     print(f"{message}\n[{path}] calls: {len(LOG)}, "    # path and number of calls
           f"tokens: {sum(c['tokens'] for c in LOG)}, "  # tokens for the message
           f"seconds: {sum(c['seconds'] for c in LOG):.1f}")   # and the waiting
     show(reply); print()                           # the reply itself
 
 # a sum to plan
-PUZZLE = ("An office wants chai for 23 people. A pot of 6 cups costs 108 rupees "
-          "and a single cup costs 20 rupees. What is the cheapest way to get at "
+PUZZLE = ("An office wants chai for 23 people. A pot of 6 cups costs 108 coins "
+          "and a single cup costs 20 coins. What is the cheapest way to get at "
           "least 23 cups? Give the plan and the total in two sentences.")
 for model in [SMALL, LARGE]:                       # the same question to both
     LOG.clear()                                    # count this call only
@@ -235,9 +235,9 @@ def similarity(a, b):                              # how close two questions are
 
 PAIRS = [("What time do you open?", "When do you open in the morning?"),   # same
          # same
-         ("Is the poha made with peanuts?", "Does your poha have peanuts in it?"),
+         ("Is the granola made with peanuts?", "Does your granola have peanuts in it?"),
          # differ
-         ("Is the poha made with peanuts?", "Is the samosa made with peanuts?"),
+         ("Is the granola made with peanuts?", "Is the muffin made with peanuts?"),
          ("Do you accept cards?", "Do you accept cheques?")]   # different answers
 for a, b in PAIRS:                                 # score every pair
     print(f"{similarity(a, b):.2f}  {a}\n      {b}")   # score, then pair
@@ -250,15 +250,15 @@ def semantic_answer(question, threshold=0.85):     # reuse answers with close me
     reply, _ = cached_answer(question)             # otherwise ask the model
     return reply, "model"                          # and say so
 
-semantic_answer("Is the poha made with peanuts?")  # fill the cache once
-for question in ["Does your poha have peanuts in it?",   # same meaning
-                 "Is the samosa made with peanuts?"]:     # different meaning!
+semantic_answer("Is the granola made with peanuts?")  # fill the cache once
+for question in ["Does your granola have peanuts in it?",   # same meaning
+                 "Is the muffin made with peanuts?"]:     # different meaning!
     reply, source = semantic_answer(question)      # answer it
     print(f"{source:10s} {question}")              # where the answer came from
     show(reply); print()                           # the answer
 
 # a long ask
-story = [{"role": "user", "content": "Tell me the story of Asha's Chai Corner: "
+story = [{"role": "user", "content": "Tell me the story of Maya's Chai Corner: "
           + CHUNKS[0]}]                            # ask for a retelling
 response = client.chat.completions.create(         # one call with a limit
     model=SMALL, messages=story, max_tokens=40)    # at most 40 tokens out
@@ -275,14 +275,15 @@ messages = [{"role": "user", "content": "Describe a good masala chai in four "
 start = time.time()                                # the clock starts
 stream = client.chat.completions.create(           # ask for a stream
     model=SMALL, messages=messages, stream=True)   # pieces arrive as written
-pieces = []                                        # the text received so far
+pieces, times = [], []                             # the text and arrival times
 for chunk in stream:                               # each piece as it arrives
     if chunk.choices and chunk.choices[0].delta.content:   # skip empty pieces
-        piece = chunk.choices[0].delta.content     # the new text
-        pieces.append(piece)                       # keep it
-        # when, how much
-        print(f"{time.time() - start:5.2f}s  {len(piece):3d} letters arrived")
-print()                                            # a blank line
+        pieces.append(chunk.choices[0].delta.content)      # keep the new text
+        times.append(time.time() - start)          # and when it arrived
+for s, piece in list(zip(times, pieces))[:4]:      # the first four pieces
+    print(f"{s:5.2f}s  {len(piece):3d} letters arrived")   # when, how much
+# how many pieces came in all, and when the last one arrived
+print(f" ... {len(pieces)} pieces in all, the last at {times[-1]:.2f}s\n")
 show("".join(pieces))                              # the whole reply
 
 from concurrent.futures import ThreadPoolExecutor  # run work at the same time

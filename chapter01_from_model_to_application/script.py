@@ -4,12 +4,12 @@
 import os, subprocess, time, getpass                # settings, programs, waiting, hidden input
 
 PROVIDERS = {                                       # address, small model, larger model, secret
-    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/",
-               "gemini-3.5-flash-lite", "gemini-3.5-flash", "GEMINI_API_KEY"),
+    "anthropic": ("https://api.anthropic.com/v1/",
+                  "claude-haiku-5-5", "claude-sonnet-5-5", "ANTHROPIC_API_KEY"),
     "openai": ("https://api.openai.com/v1/",
                "gpt-4.1-nano", "gpt-4.1-mini", "OPENAI_API_KEY"),
-    "anthropic": ("https://api.anthropic.com/v1/",
-                  "claude-haiku-5-5", "claude-sonnet-5-5", "ANTHROPIC_API_KEY")}
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/",
+               "gemini-3.5-flash-lite", "gemini-3.5-flash", "GEMINI_API_KEY")}
 
 def read_key(secret):                               # Colab Secrets first, else typed in
     try:
@@ -18,9 +18,9 @@ def read_key(secret):                               # Colab Secrets first, else 
     except Exception:
         return getpass.getpass(f"Paste your {secret} (it stays hidden): ")
 
-has_key = input("Do you have an API key for Gemini, OpenAI or Anthropic? (y/n) ")
+has_key = input("Do you have an API key for Anthropic (Claude), OpenAI or Gemini? (y/n) ")
 if has_key.strip().lower().startswith("y"):         # yes: use that company's models
-    provider = input("Which one? (gemini / openai / anthropic) ").strip().lower()
+    provider = input("Which one? (anthropic / openai / gemini) ").strip().lower()
     url, small, large, secret = PROVIDERS[provider] # that company's settings
     os.environ["LLM_API_KEY"] = read_key(secret)    # the key lives only in memory
 else:                                               # no key: a free open model, locally
@@ -43,10 +43,10 @@ print("Using", small, "at", url)
 
 from openai import OpenAI           # the client that sends our requests
 
-# create a client that talks to Gemini, using your key
+# create a client that talks to Claude, using your key
 client = OpenAI(
     api_key=os.environ["LLM_API_KEY"],   # your key, read from Secrets
-    # the address of Gemini's service, which speaks the OpenAI format
+    # the address of Claude's service, which speaks the OpenAI format
     base_url=os.environ["LLM_BASE_URL"],           # the address chosen in Step 0
 )
 MODEL = os.environ["LLM_MODEL"]                    # chosen in Step 0
@@ -84,13 +84,13 @@ for i in range(3):                                  # repeat three times
 
 # Calling the API Reliably
 
-# Gemini's address, stored once so that later lines stay short
-GEMINI_URL = os.environ["LLM_BASE_URL"]
+# Claude's address, stored once so that later lines stay short
+BASE_URL = os.environ["LLM_BASE_URL"]
 # a tiny request that we can send many times
 hello = [{"role": "user", "content": "Say hello in three words."}]
 
 # a client with a fake key, and with automatic retries switched off
-bad = OpenAI(api_key="this-is-not-a-real-key", base_url=GEMINI_URL,
+bad = OpenAI(api_key="this-is-not-a-real-key", base_url=BASE_URL,
              max_retries=0)
 try:                                        # try to send the request
     bad.chat.completions.create(model=MODEL, messages=hello)
@@ -99,11 +99,11 @@ except Exception as e:                      # if it fails, catch the error
     print(e.status_code)                    # the status code from the server
 
 # a client with your real key, automatic retries still switched off
-raw = OpenAI(api_key=os.environ["LLM_API_KEY"], base_url=GEMINI_URL,
+raw = OpenAI(api_key=os.environ["LLM_API_KEY"], base_url=BASE_URL,
              max_retries=0)
 try:
     # ask for a model whose name does not exist
-    raw.chat.completions.create(model="gemini-chai-pro", messages=hello)
+    raw.chat.completions.create(model="claude-chai-pro", messages=hello)
 except Exception as e:
     print(type(e).__name__)                 # the kind of error
     print(e.status_code)                    # the status code from the server
@@ -137,13 +137,13 @@ from openai import (RateLimitError, InternalServerError,
 RETRYABLE = (RateLimitError, InternalServerError,
              APITimeoutError, APIConnectionError)
 
-def ask(messages, model=MODEL, tries=6):
+def ask(messages, model=MODEL, tries=6, timeout=30):
     wait = 2                                    # the first wait is 2 seconds
     for attempt in range(1, tries + 1):         # attempt 1, 2, 3 and so on
         try:
-            # send the request, giving the model up to 30 seconds
+            # send the request, giving the model up to `timeout` seconds
             return raw.chat.completions.create(model=model, messages=messages,
-                                               timeout=30)
+                                               timeout=timeout)
         except RETRYABLE as e:                  # a temporary failure
             if attempt == tries:                # no attempts left:
                 raise                           # pass the error on
@@ -159,12 +159,19 @@ for i in range(20):                  # the same 20 requests as before
 # print how long all 20 answers took
 print(f"20 answers in {time.time() - start:.0f} seconds")
 
+start = time.time()                  # note the time we started
+try:
+    # every attempt is too short for a long story, so every attempt fails
+    ask(story, tries=3, timeout=0.5)
+except APITimeoutError:              # after the last attempt, ask gives up
+    print(f"gave up after {time.time() - start:.0f} seconds")
+
 
 # Managing Conversation State
 
-# first request: Asha introduces herself
+# first request: Maya introduces herself
 r1 = ask([{"role": "user",
-           "content": "Hi, I am Asha and I run a small chai shop."}])
+           "content": "Hi, I am Maya and I run a small chai shop."}])
 show(r1.choices[0].message.content)  # print the first answer
 print("-" * 40)                      # a dividing line between the two
 # second request: a brand new call that knows nothing of the first
@@ -173,7 +180,7 @@ show(r2.choices[0].message.content)  # print the second answer
 
 # the whole conversation so far, oldest message first
 history = [
-    {"role": "user", "content": "Hi, I am Asha and I run a small chai shop."},
+    {"role": "user", "content": "Hi, I am Maya and I run a small chai shop."},
     {"role": "assistant", "content": r1.choices[0].message.content},  # its reply
     {"role": "user", "content": "What is my name?"},       # the new question
 ]
@@ -209,8 +216,8 @@ def trim(history, keep):
 
 # a conversation whose rule is to keep every answer short
 talk = [{"role": "system", "content": "Answer in one short sentence."}]
-# Asha gives her name first, then asks three questions about chai
-for q in ["Hi, I am Asha and I run a small chai shop.",
+# Maya gives her name first, then asks three questions about chai
+for q in ["Hi, I am Maya and I run a small chai shop.",
           "What is the best tea for masala chai?",
           "How much ginger should I add per cup?",
           "Should I boil the milk first?"]:
@@ -220,17 +227,17 @@ for q in ["Hi, I am Asha and I run a small chai shop.",
 talk.append({"role": "user", "content": "What is my name?"})   # the test
 print(len(talk), "messages in the full history")
 # ask once with the full history...
-print("full:   ", ask(talk).choices[0].message.content.strip())
+show("full:    " + ask(talk).choices[0].message.content)
 # ...and once with only the system message and the last four messages
-print("trimmed:", ask(trim(talk, keep=4)).choices[0].message.content.strip())
+show("trimmed: " + ask(trim(talk, keep=4)).choices[0].message.content)
 
 
 # A First Simple Chatbot
 
 # the chatbot's rules and the shop's facts, written as one long string
-MENU = """You are the friendly helper at Asha's Chai Corner, a small tea shop.
-Menu: masala chai 30 rupees, ginger chai 30 rupees, cardamom chai 35 rupees,
-samosa 20 rupees, bun maska 25 rupees, Parle-G biscuits 10 rupees.
+MENU = """You are the friendly helper at Maya's Chai Corner, a small tea shop.
+Menu: masala chai 30 coins, ginger chai 30 coins, cardamom chai 35 coins,
+muffin 20 coins, toast 25 coins, ginger biscuits 10 coins.
 Open 7 am to 9 pm every day.
 Answer in at most two short sentences. If asked about anything that is not
 on the menu, say politely that the shop does not have it."""
@@ -257,9 +264,9 @@ class ChaiBot:
 bot = ChaiBot(MENU)                  # a new chatbot that follows the menu
 # five things a customer might say, one after another
 for text in ["Hi! What chai do you have?",
-             "Two masala chai and one samosa, please. How much is that?",
+             "Two masala chai and one muffin, please. How much is that?",
              "Do you have coffee?",
-             "Add one more samosa. What is my new total?",
+             "Add one more muffin. What is my new total?",
              "What time do you close?"]:
     print("You:", text)              # show what the customer said
     show("Bot: " + bot.chat(text))   # get the bot's reply and show it

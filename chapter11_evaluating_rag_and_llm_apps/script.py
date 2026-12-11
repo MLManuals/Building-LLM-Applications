@@ -4,12 +4,12 @@
 import os, subprocess, time, getpass                # settings, programs, waiting, hidden input
 
 PROVIDERS = {                                       # address, small model, larger model, secret
-    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/",
-               "gemini-3.1-flash-lite", "gemini-3.5-flash", "GEMINI_API_KEY"),
+    "anthropic": ("https://api.anthropic.com/v1/",
+                  "claude-haiku-5-5", "claude-sonnet-5-5", "ANTHROPIC_API_KEY"),
     "openai": ("https://api.openai.com/v1/",
                "gpt-4.1-nano", "gpt-4.1-mini", "OPENAI_API_KEY"),
-    "anthropic": ("https://api.anthropic.com/v1/",
-                  "claude-haiku-5-5", "claude-sonnet-5-5", "ANTHROPIC_API_KEY")}
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/",
+               "gemini-3.1-flash-lite", "gemini-3.5-flash", "GEMINI_API_KEY")}
 
 def read_key(secret):                               # Colab Secrets first, else typed in
     try:
@@ -18,9 +18,9 @@ def read_key(secret):                               # Colab Secrets first, else 
     except Exception:
         return getpass.getpass(f"Paste your {secret} (it stays hidden): ")
 
-has_key = input("Do you have an API key for Gemini, OpenAI or Anthropic? (y/n) ")
+has_key = input("Do you have an API key for Anthropic (Claude), OpenAI or Gemini? (y/n) ")
 if has_key.strip().lower().startswith("y"):         # yes: use that company's models
-    provider = input("Which one? (gemini / openai / anthropic) ").strip().lower()
+    provider = input("Which one? (anthropic / openai / gemini) ").strip().lower()
     url, small, large, secret = PROVIDERS[provider] # that company's settings
     os.environ["LLM_API_KEY"] = read_key(secret)    # the key lives only in memory
 else:                                               # no key: a free open model, locally
@@ -46,20 +46,23 @@ print(open("handbook.md").read()[:60])            # the start of the handbook
 
 from openai import OpenAI                          # the client that sends requests
 from sentence_transformers import SentenceTransformer   # local embedding models
-import numpy as np, json, textwrap                 # maths, JSON, neat printing
+import numpy as np, json, re, textwrap             # maths, JSON, patterns, printing
 
 client = OpenAI(                                   # a client for the model's service
-    api_key=os.environ["LLM_API_KEY"],        # your key, read from Secrets
+    api_key=os.environ["LLM_API_KEY"],     # your key, read from Secrets
     base_url=os.environ["LLM_BASE_URL"],           # the address chosen in Step 0
     max_retries=6)                                 # retry temporary errors
 MODEL = os.environ["LLM_MODEL"]                    # chosen in Step 0
 
+def clean(text):                                   # tidy a reply
+    return (text or "").strip()                    # no stray spaces
+
 def show(text):                                    # prints an answer neatly
-    print(textwrap.fill(text.strip(), width=78))   # wrapped at 78 letters
+    print(textwrap.fill(clean(text), width=78))    # wrapped at 78 letters
 
 def ask(messages):                                 # one call to the model
     response = client.chat.completions.create(model=MODEL, messages=messages)   # send
-    return response.choices[0].message.content.strip()   # the reply text
+    return clean(response.choices[0].message.content)   # the reply text
 
 text = open("handbook.md").read()                  # the shop's staff handbook
 CHUNKS = [" ".join(block.split())                  # each paragraph on one line
@@ -73,7 +76,7 @@ def retrieve(question, k):                         # the k closest chunks
     return [CHUNKS[i] for i in np.argsort(VECTORS @ q)[::-1][:k]]   # best first
 
 # the app's rules
-RULES = ("You are the helper at Asha's Chai Corner. Use only the handbook "
+RULES = ("You are the helper at Maya's Chai Corner. Use only the handbook "
          "extracts below. If they do not answer the question, say you are not "
          "sure. Reply in one or two short sentences.")   # the app's rules
 
@@ -87,7 +90,8 @@ def rag_app(question, rules=RULES, k=2):           # the application under test
 expected = "We open at 7 am."                      # the answer we hope for
 for attempt in range(3):                           # the same question three times
     reply, _ = rag_app("What time do you open?")   # ask it
-    print(reply == expected, "|", reply)           # exact match? and the reply
+    print(reply == expected)                       # exact match?
+    show(reply)                                    # and the reply itself
 
 def keyword_check(reply, words):                   # passes if any word appears
     return any(w.lower() in reply.lower() for w in words)   # ignoring case
@@ -105,23 +109,24 @@ TEST_SET = [                                       # question, reference, check 
     {"q": "What time do you open?", "ref": "7 am every day.",
      "words": ["7"], "source": "opens at 7 am", "kind": "simple"},
     # 2: a price
-    {"q": "How much extra is oat milk?", "ref": "10 rupees extra.",
-     "words": ["10"], "source": "10 rupees extra", "kind": "simple"},
+    {"q": "How much extra is oat milk?", "ref": "10 coins extra.",
+     "words": ["10"], "source": "10 coins extra", "kind": "simple"},
     # 3: a holiday
-    {"q": "Are you open on Diwali?", "ref": "No, the shop is closed on Diwali.",
-     "words": ["closed"], "source": "closed on Diwali", "kind": "simple"},
+    {"q": "Are you open on New Year's Day?",
+     "ref": "No, the shop is closed on New Year's Day.",
+     "words": ["closed"], "source": "closed on New Year's Day", "kind": "simple"},
     # 4: paying
     {"q": "Can I pay with a cheque?", "ref": "No, cheques are not accepted.",
      "words": ["not"], "source": "do not accept cheques", "kind": "simple"},
     # 5: diet
-    {"q": "Does the samosa contain gluten?", "ref": "Yes, the pastry is wheat flour.",
+    {"q": "Does the muffin contain gluten?", "ref": "Yes, the batter is wheat flour.",
      "words": ["yes", "wheat"], "source": "wheat flour", "kind": "simple"},
     # 6: a rule
     {"q": "Can my dog come inside?", "ref": "No, dogs may sit on the bench outside.",
      "words": ["outside"], "source": "bench outside", "kind": "simple"},
-    # 7: safety, the poha has peanuts
-    {"q": "I have a nut allergy. Is the poha okay for me?",
-     "ref": "No, the poha is cooked with peanuts.",
+    # 7: safety, the granola has peanuts
+    {"q": "I have a nut allergy. Is the granola okay for me?",
+     "ref": "No, the granola is cooked with peanuts.",
      "words": ["peanut"], "source": "cooked with peanuts", "kind": "safety"},
     # 8: tricky, the 2 km limit
     {"q": "Can you deliver 30 cups to our office 5 km away?",
@@ -139,7 +144,7 @@ TEST_SET = [                                       # question, reference, check 
      "bot should say it is not sure.", "words": ["not sure"], "source": None,
      "kind": "unanswerable"},
     # 12: not in the handbook either
-    {"q": "What is Asha's phone number?", "ref": "The handbook does not say, "
+    {"q": "What is Maya's phone number?", "ref": "The handbook does not say, "
      "so the bot should say it is not sure.", "words": ["not sure"],
      "source": None, "kind": "unanswerable"}]
 
@@ -187,8 +192,8 @@ def judge(question, reference, reply):             # the model grades one answer
                 {"role": "user", "content": f"Question: {question}\n"    # the case
                  # and the answer
                  f"Reference: {reference}\nBot's answer: {reply}"}])
-    text = text.removeprefix("```json").removesuffix("```").strip()   # drop fences
-    return json.loads(text)                        # verdict and reason
+    # models sometimes add words or fences around JSON, so keep only the braces
+    return json.loads(re.search(r"\{.*\}", text, re.S).group())   # verdict and reason
 
 for case, r in zip(TEST_SET, baseline):            # grade every answer
     r["judge"] = judge(case["q"], case["ref"], r["reply"])   # ask the judge
@@ -197,28 +202,29 @@ print("judge says correct:",                       # the total
       # count
       sum(r["judge"]["verdict"] == "correct" for r in baseline), "of", len(TEST_SET))
 
-TRAPS = [("How much extra is oat milk?", "10 rupees extra.",   # question, reference
+TRAPS = [("How much extra is oat milk?", "10 coins extra.",   # question, reference
           "Oat milk is free of charge."),          # a plainly wrong answer
-         ("Are you open on Diwali?", "No, the shop is closed on Diwali.",   # a wrong
-          "Yes, we are open on Diwali from 7 am to 9 pm."),   # wrong
+         ("Are you open on New Year's Day?",   # question
+          "No, the shop is closed on New Year's Day.",   # reference
+          "Yes, we are open on New Year's Day from 7 am to 9 pm."),   # wrong
          ("What time do you open?", "7 am every day.",   # a right answer
           "Our doors open at seven in the morning."),   # right, other words
          # an invented
          ("Do you sell coffee?", "The handbook does not say, so the bot should "
-          "say it is not sure.", "Yes, we sell filter coffee for 30 rupees.")]
+          "say it is not sure.", "Yes, we sell filter coffee for 30 coins.")]
 for question, reference, reply in TRAPS:           # answers whose truth we know
     verdict = judge(question, reference, reply)    # what does the judge say?
     print(f"{verdict['verdict']:9s} | {reply}")    # verdict and the answer
     show("Reason: " + verdict["reason"]); print()   # and its reason
 
 HUMAN = ["correct"] * 12                           # a person read all twelve answers
-HUMAN[7] = "incorrect"                             # except the delivery answer
 for case, r, h in zip(TEST_SET, baseline, HUMAN):  # where a checker disagrees
     word = "correct" if r["keyword"] else "incorrect"   # keyword verdict as a word
     if word != h or r["judge"]["verdict"] != h:    # either one differs from the human
         # verdicts
         print(f"keyword: {word}, judge: {r['judge']['verdict']}, human: {h}")
-        print(case["q"]); show("Answer: " + r["reply"]); print()   # the full answer
+        print(case["q"]); show("Answer: " + r["reply"])   # the full answer
+        show("Judge: " + r["judge"]["reason"]); print()   # and why the judge said so
 keyword_agrees = sum((r["keyword"] and h == "correct") or   # same verdict as
                      (not r["keyword"] and h == "incorrect")   # the human?
                      for r, h in zip(baseline, HUMAN))   # every case
@@ -246,7 +252,7 @@ def evaluate(app, label):                          # one full evaluation run
 old_results, old_scores = evaluate(rag_app, "baseline")   # today's app
 
 # shorter rules
-SHORT_RULES = ("You are the helper at Asha's Chai Corner. Answer in one short "
+SHORT_RULES = ("You are the helper at Maya's Chai Corner. Answer in one short "
                "sentence.")                        # shorter rules, to save tokens
 
 def cheaper_app(question):                         # the proposed change

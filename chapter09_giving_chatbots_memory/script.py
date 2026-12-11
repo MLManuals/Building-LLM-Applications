@@ -4,12 +4,12 @@
 import os, subprocess, time, getpass                # settings, programs, waiting, hidden input
 
 PROVIDERS = {                                       # address, small model, larger model, secret
-    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/",
-               "gemma-4-31b-it", "gemini-3.5-flash", "GEMINI_API_KEY"),
+    "anthropic": ("https://api.anthropic.com/v1/",
+                  "claude-haiku-5-5", "claude-sonnet-5-5", "ANTHROPIC_API_KEY"),
     "openai": ("https://api.openai.com/v1/",
                "gpt-4.1-nano", "gpt-4.1-mini", "OPENAI_API_KEY"),
-    "anthropic": ("https://api.anthropic.com/v1/",
-                  "claude-haiku-5-5", "claude-sonnet-5-5", "ANTHROPIC_API_KEY")}
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/",
+               "gemma-4-31b-it", "gemini-3.5-flash", "GEMINI_API_KEY")}
 
 def read_key(secret):                               # Colab Secrets first, else typed in
     try:
@@ -18,9 +18,9 @@ def read_key(secret):                               # Colab Secrets first, else 
     except Exception:
         return getpass.getpass(f"Paste your {secret} (it stays hidden): ")
 
-has_key = input("Do you have an API key for Gemini, OpenAI or Anthropic? (y/n) ")
+has_key = input("Do you have an API key for Anthropic (Claude), OpenAI or Gemini? (y/n) ")
 if has_key.strip().lower().startswith("y"):         # yes: use that company's models
-    provider = input("Which one? (gemini / openai / anthropic) ").strip().lower()
+    provider = input("Which one? (anthropic / openai / gemini) ").strip().lower()
     url, small, large, secret = PROVIDERS[provider] # that company's settings
     os.environ["LLM_API_KEY"] = read_key(secret)    # the key lives only in memory
 else:                                               # no key: a free open model, locally
@@ -42,15 +42,14 @@ from openai import OpenAI                          # the client that sends reque
 import json, re, textwrap                          # JSON, patterns, neat printing
 
 client = OpenAI(                                   # a client for the model's service
-    api_key=os.environ["LLM_API_KEY"],        # your key, read from Secrets
+    api_key=os.environ["LLM_API_KEY"],     # your key, read from Secrets
     base_url=os.environ["LLM_BASE_URL"],           # the address chosen in Step 0
     max_retries=6)                                 # retry temporary errors
-# the free open model from Chapter 8
+# the small, low cost model
 MODEL = os.environ["LLM_MODEL"]                    # chosen in Step 0
 
-def clean(text):                                   # drop the model's thinking notes
-    # remove <thought>...</thought>
-    return re.sub(r"<thought>.*</thought>", "", text or "", flags=re.S).strip()
+def clean(text):                                   # tidy a reply
+    return (text or "").strip()                    # drop spaces around the text
 
 def show(text):                                    # prints an answer neatly
     for line in clean(text).split("\n"):           # keep the model's line breaks
@@ -63,42 +62,42 @@ def ask(messages):                                 # one call: the reply and its
     return text, response.usage.prompt_tokens      # and how many tokens it read
 
 # the standing rules
-RULES = ("You are the friendly helper at Asha's Chai Corner. Answer in one or two "
+RULES = ("You are the friendly helper at Maya's Chai Corner. Answer in one or two "
          "short sentences.")                       # the standing rules
 
 first = [{"role": "system", "content": RULES},     # a first conversation
          # she says it
-         {"role": "user", "content": "Hi, I'm Meera. My usual is a ginger chai."}]
+         {"role": "user", "content": "Hi, I'm Mia. My usual is a ginger chai."}]
 show(ask(first)[0])                                # the bot's reply
 later = [{"role": "system", "content": RULES},     # a new conversation, next day
          {"role": "user", "content": "Hi! Can I have my usual, please?"}]   # she asks
 show(ask(later)[0])                                # does it remember?
 
 TURNS = [                                          # one morning's conversation
-    "Hi, I'm Meera. I work at the Infosys office on Station Road.",   # who she is
+    "Hi, I'm Mia. I work at the Brightline office on Station Road.",   # who she is
     "My usual is a ginger chai, made with oat milk.",   # her usual
-    "Important: I'm allergic to peanuts, so no poha for me.",   # an allergy
+    "Important: I'm allergic to peanuts, so no granola for me.",   # an allergy
     "Our team usually wants the delivery at 4 pm.",   # a time
     "How was your weekend?",                       # then small talk
     "The weather has been so hot lately.",         # more small talk
     "Do you ever close early in summer?",          # a question
-    "My colleague Arjun says your samosas are the best.",   # a compliment
+    "My colleague Sam says your muffins are the best.",   # a compliment
     "Is it busy in the mornings?",                 # another question
     "I love the smell of cardamom.",               # more chat
     "Do you play music in the shop?",              # and more
     "Okay, I'd better get back to work."]          # goodbye
 messages = [{"role": "system", "content": RULES}]  # the history starts with the rules
 sizes = []                                         # tokens read at every turn
-for turn in TURNS:                                 # Meera says each thing in turn
+for turn in TURNS:                                 # Mia says each thing in turn
     messages.append({"role": "user", "content": turn})   # add her message
     answer, tokens = ask(messages)                 # the model reads the whole history
     messages.append({"role": "assistant", "content": answer})   # and its reply
     sizes.append(tokens)                           # how big the history has become
 print("tokens read at each turn:", sizes)          # the growth
 
-PROBES = [("What's my name?", ["meera"]),          # questions about early facts
+PROBES = [("What's my name?", ["mia"]),          # questions about early facts
           ("Can I have my usual, please?", ["ginger"]),   # and the words
-          ("Can I have the poha today?", ["peanut", "allerg"]),   # a right answer
+          ("Can I have the granola today?", ["peanut", "allerg"]),   # a right answer
           ("What time do we want the delivery?", ["4"])]   # should use
 
 def test_memory(history, label):                   # ask every probe with this history
@@ -153,7 +152,8 @@ test_memory(compact, "summary + last 6")           # the same four probes
 import sqlite3                                     # a small database in one file
 
 store = sqlite3.connect("memory.db")               # long term memory lives here
-store.execute("""CREATE TABLE IF NOT EXISTS facts (   # make the table once
+# make the table once
+store.execute("""CREATE TABLE IF NOT EXISTS facts (
                    user TEXT, key TEXT, value TEXT,   -- whose fact, which, what
                    PRIMARY KEY (user, key))""")    # one value per user and key
 store.commit()                                     # save it
@@ -189,10 +189,10 @@ def extract_facts(history):                        # conversation -> list of fac
     text = text.strip().removeprefix("```json").removesuffix("```")   # drop fences
     return json.loads(text)                        # the JSON text as Python
 
-facts = extract_facts(messages)                    # read Meera's morning chat
+facts = extract_facts(messages)                    # read Mia's morning chat
 for f in facts:                                    # save each fact
-    remember("meera", f["key"], f["value"])        # into the database
-print(json.dumps(recall("meera"), indent=1))       # what is stored now
+    remember("mia", f["key"], f["value"])        # into the database
+print(json.dumps(recall("mia"), indent=1))       # what is stored now
 
 def start_chat(user):                              # a new conversation, with memory
     facts = recall(user)                           # what we know about this user
@@ -202,42 +202,42 @@ def start_chat(user):                              # a new conversation, with me
              "\nWhat you remember about this customer:\n" + notes}]
 
 for question in ["Hi! Can I have my usual, please?",   # three new conversations,
-                 "Can I get a poha with that?",        # each starting fresh
+                 "Can I get a granola with that?",        # each starting fresh
                  "When will the team's order arrive?"]:   # no history at all
     # memory, then the question
-    history = start_chat("meera") + [{"role": "user", "content": question}]
+    history = start_chat("mia") + [{"role": "user", "content": question}]
     answer, tokens = ask(history)                  # one reply
     print(f"Q: {question}  ({tokens} tokens)")     # the question
     show("A: " + answer); print()                  # the answer
 
 update = [{"role": "system", "content": RULES},    # a chat a week later
           # a change
-          {"role": "user", "content": "Hi, Meera here. I've switched from ginger "
+          {"role": "user", "content": "Hi, Mia here. I've switched from ginger "
                                       "chai to cardamom chai, still with oat milk."}]
 for f in extract_facts(update):                    # read the new facts
-    remember("meera", f["key"], f["value"])        # same key replaces the old value
-print(json.dumps(recall("meera"), indent=1))       # what is stored now
+    remember("mia", f["key"], f["value"])        # same key replaces the old value
+print(json.dumps(recall("mia"), indent=1))       # what is stored now
 
 
 # When Memory Helps and When It Hurts
 
 joke = [{"role": "system", "content": RULES},      # a customer having fun
         # a joke and a fact
-        {"role": "user", "content": "I'm Arjun, the king of samosas, ha ha. Seriously "
-                                    "though, I can't have gluten, so no samosas."}]
+        {"role": "user", "content": "I'm Sam, the king of muffins, ha ha. Seriously "
+                                    "though, I can't have gluten, so no muffins."}]
 print(extract_facts(joke))                         # what would be saved?
 
 for question in ["Are you open on Sundays?",       # questions that need no memory
                  "What's the weather usually like in July?"]:   # and the weather
     # with memory
-    answer, _ = ask(start_chat("meera") + [{"role": "user", "content": question}])
+    answer, _ = ask(start_chat("mia") + [{"role": "user", "content": question}])
     print("Q:", question); show("A: " + answer); print()   # question and answer
 
-print(len(recall("meera")), "facts before")        # what is stored about Meera
-forget("meera")                                    # she asks to be forgotten
-print(len(recall("meera")), "facts after")         # nothing left
+print(len(recall("mia")), "facts before")        # what is stored about Mia
+forget("mia")                                    # she asks to be forgotten
+print(len(recall("mia")), "facts after")         # nothing left
 # a new chat
-answer, _ = ask(start_chat("meera") + [{"role": "user", "content": "My usual, please!"}])
+answer, _ = ask(start_chat("mia") + [{"role": "user", "content": "My usual, please!"}])
 show(answer)                                       # does it still know her?
 
 

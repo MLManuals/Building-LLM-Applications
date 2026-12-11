@@ -4,12 +4,12 @@
 import os, subprocess, time, getpass                # settings, programs, waiting, hidden input
 
 PROVIDERS = {                                       # address, small model, larger model, secret
-    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/",
-               "gemini-3.5-flash-lite", "gemini-3.5-flash", "GEMINI_API_KEY"),
+    "anthropic": ("https://api.anthropic.com/v1/",
+                  "claude-haiku-5-5", "claude-sonnet-5-5", "ANTHROPIC_API_KEY"),
     "openai": ("https://api.openai.com/v1/",
                "gpt-4.1-nano", "gpt-4.1-mini", "OPENAI_API_KEY"),
-    "anthropic": ("https://api.anthropic.com/v1/",
-                  "claude-haiku-5-5", "claude-sonnet-5-5", "ANTHROPIC_API_KEY")}
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/",
+               "gemini-3.5-flash-lite", "gemini-3.5-flash", "GEMINI_API_KEY")}
 
 def read_key(secret):                               # Colab Secrets first, else typed in
     try:
@@ -18,9 +18,9 @@ def read_key(secret):                               # Colab Secrets first, else 
     except Exception:
         return getpass.getpass(f"Paste your {secret} (it stays hidden): ")
 
-has_key = input("Do you have an API key for Gemini, OpenAI or Anthropic? (y/n) ")
+has_key = input("Do you have an API key for Anthropic (Claude), OpenAI or Gemini? (y/n) ")
 if has_key.strip().lower().startswith("y"):         # yes: use that company's models
-    provider = input("Which one? (gemini / openai / anthropic) ").strip().lower()
+    provider = input("Which one? (anthropic / openai / gemini) ").strip().lower()
     url, small, large, secret = PROVIDERS[provider] # that company's settings
     os.environ["LLM_API_KEY"] = read_key(secret)    # the key lives only in memory
 else:                                               # no key: a free open model, locally
@@ -38,26 +38,26 @@ print("Using", small, "at", url)
 
 # Turning Text into Searchable Vectors
 
-# Asha's shop handbook: sixteen short notes, one fact in each
+# Maya's shop handbook: sixteen short notes, one fact in each
 NOTES = [
     "Masala chai is brewed with black tea, milk, sugar, ginger, cardamom and cloves.",
     ("For customers who avoid milk, we can make any chai with oat milk "
-     "for 10 rupees extra."),
-    ("Samosas are filled with spiced potato and peas, and are fried fresh "
+     "for 10 coins extra."),
+    ("Muffins are made with blueberries and lemon, and are baked fresh "
      "every morning."),
-    "Bun maska is a soft bun spread with salted butter.",
+    "Toast is a thick slice of bread spread with salted butter.",
     "The shop opens at 7 am and closes at 9 pm, every day including Sundays.",
-    "We accept cash, cards and UPI payments at the counter.",
+    "We accept cash, cards and contactless payments at the counter.",
     "Orders of more than 20 cups for offices must be placed a day in advance.",
-    "Parle G biscuits are sold in small packs for 10 rupees each.",
+    "Ginger biscuits are sold in small packs for 10 coins each.",
     "Our cardamom chai uses green cardamom pods crushed fresh for every pot.",
     "Free drinking water is available for every customer.",
-    "The samosa pastry is made from wheat flour, so it contains gluten.",
+    "The muffin batter is made from wheat flour, so it contains gluten.",
     "On rainy days we give a free biscuit with every hot chai.",
     "Ginger chai is made with fresh ginger root and is popular on cold mornings.",
     "There are only twelve seats, so large groups usually take their order away.",
     "There is no wifi in the shop.",
-    "Samosas left at closing time are given to the night shelter nearby.",
+    "Muffins left at closing time are given to the night shelter nearby.",
 ]
 print(len(NOTES), "notes")                         # check the count
 
@@ -69,7 +69,7 @@ QUESTIONS = [
     ("Can I pay with my phone?", 5),
     ("Is there internet I can use?", 14),
     ("I need tea for 30 colleagues tomorrow.", 6),
-    ("Can someone with a wheat allergy eat the samosas?", 10),
+    ("Can someone with a wheat allergy eat the muffins?", 10),
     ("What goes into the masala chai?", 0),
     ("What happens to food you do not sell?", 15),
     ("Where can my group of fifteen sit?", 13),
@@ -131,7 +131,7 @@ from sentence_transformers.util import cos_sim     # cosine similarity
 pairs = [("Do you have anything without dairy?",
           "We can make any chai with oat milk for customers who avoid milk."),
          ("What time do you shut?", "The shop closes at 9 pm."),
-         ("What time do you shut?", "Samosas are fried fresh every morning."),
+         ("What time do you shut?", "Muffins are baked fresh every morning."),
          ("I went to the bank to get cash.", "We sat on the river bank."),
          ("I love masala chai.", "I do not love masala chai.")]
 for a, b in pairs:                                 # each pair in turn
@@ -221,11 +221,11 @@ for question, right in QUESTIONS[:5]:              # the first five questions
     print(f"{best:9.2f} {whole:9.2f}  {question}")
 
 # a short welcome story, the way a real handbook begins
-WELCOME = ("Asha's Chai Corner began in 2019 as a single stove on a busy "
-           "street corner, where Asha sold chai to bus drivers and students "
+WELCOME = ("Maya's Chai Corner began in 2019 as a single stove on a busy "
+           "street corner, where Maya sold chai to bus drivers and students "
            "before sunrise. Word spread quickly, and within a year she had "
            "rented the small shop next door, painted it bright yellow and "
-           "added samosas made from her grandmother's recipe. Today the shop "
+           "added muffins made from her grandmother's recipe. Today the shop "
            "serves more than three hundred cups on a busy day, and many of the "
            "customers who stood at that first stove still come every morning. "
            "This handbook collects the facts every helper in the shop should "

@@ -4,12 +4,12 @@
 import os, subprocess, time, getpass                # settings, programs, waiting, hidden input
 
 PROVIDERS = {                                       # address, small model, larger model, secret
-    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/",
-               "gemini-3.5-flash-lite", "gemini-3.5-flash", "GEMINI_API_KEY"),
+    "anthropic": ("https://api.anthropic.com/v1/",
+                  "claude-haiku-5-5", "claude-sonnet-5-5", "ANTHROPIC_API_KEY"),
     "openai": ("https://api.openai.com/v1/",
                "gpt-4.1-nano", "gpt-4.1-mini", "OPENAI_API_KEY"),
-    "anthropic": ("https://api.anthropic.com/v1/",
-                  "claude-haiku-5-5", "claude-sonnet-5-5", "ANTHROPIC_API_KEY")}
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/",
+               "gemini-3.5-flash-lite", "gemini-3.5-flash", "GEMINI_API_KEY")}
 
 def read_key(secret):                               # Colab Secrets first, else typed in
     try:
@@ -18,9 +18,9 @@ def read_key(secret):                               # Colab Secrets first, else 
     except Exception:
         return getpass.getpass(f"Paste your {secret} (it stays hidden): ")
 
-has_key = input("Do you have an API key for Gemini, OpenAI or Anthropic? (y/n) ")
+has_key = input("Do you have an API key for Anthropic (Claude), OpenAI or Gemini? (y/n) ")
 if has_key.strip().lower().startswith("y"):         # yes: use that company's models
-    provider = input("Which one? (gemini / openai / anthropic) ").strip().lower()
+    provider = input("Which one? (anthropic / openai / gemini) ").strip().lower()
     url, small, large, secret = PROVIDERS[provider] # that company's settings
     os.environ["LLM_API_KEY"] = read_key(secret)    # the key lives only in memory
 else:                                               # no key: a free open model, locally
@@ -48,7 +48,7 @@ from openai import OpenAI                          # the client that sends reque
 import textwrap                                    # for wrapping long answers
 
 client = OpenAI(                                   # a client for the model's service
-    api_key=os.environ["LLM_API_KEY"],        # your key, read from Secrets
+    api_key=os.environ["LLM_API_KEY"],     # your key, read from Secrets
     base_url=os.environ["LLM_BASE_URL"],           # the address chosen in Step 0
     max_retries=6)                                 # retry temporary errors
 MODEL = os.environ["LLM_MODEL"]                    # chosen in Step 0
@@ -62,7 +62,7 @@ def ask_model(messages):                           # one call to the model
     return response.choices[0].message.content     # the text of the reply
 
 # the customer's question, sent with no handbook at all
-question = "How much extra does oat milk cost at Asha's Chai Corner?"
+question = "How much extra does oat milk cost at Maya's Chai Corner?"
 show(ask_model([{"role": "user", "content": question}]))   # ask and print
 
 
@@ -84,7 +84,7 @@ def handbook_chunks(path):                         # one chunk per paragraph or 
 
 CHUNKS = handbook_chunks("handbook.md")            # the file from Chapter 4
 print(len(CHUNKS), "chunks")                       # how many there are
-print(CHUNKS[3]["section"], "|", CHUNKS[3]["text"][:66])   # one example
+print(CHUNKS[3]["section"], "|", CHUNKS[3]["text"][:46])   # one example
 
 import chromadb                                    # the vector database
 from sentence_transformers import SentenceTransformer   # local embedding models
@@ -105,11 +105,12 @@ def retrieve(question, k=3):                       # the k best chunks for a que
     return [{"text": t, "section": m["section"]}   # text and section of each
             for t, m in zip(r["documents"][0], r["metadatas"][0])]   # result
 
-for c in retrieve("Are you open on Diwali?", k=2): # the two best for one question
+# the two best chunks for one question
+for c in retrieve("Are you open on New Year's Day?", k=2):
     print(c["section"], "|", c["text"][:62])       # section and start of text
 
 # the standing rules: use only the extracts, admit gaps, cite sources
-RULES = ("You are the helper at Asha's Chai Corner. Answer the customer using "
+RULES = ("You are the helper at Maya's Chai Corner. Answer the customer using "
          "only the handbook extracts you are given. If they do not contain the "
          "answer, say you are not sure and suggest asking at the counter. "
          "Answer in one or two short sentences, then give the numbers of the "
@@ -122,7 +123,7 @@ def build_prompt(question, chunks):                # the messages for the model
             {"role": "user", "content":            # the extracts, then the question
              f"Handbook extracts:\n\n{extracts}\n\nQuestion: {question}"}]
 
-q = "Are you open on Diwali?"                      # an example question
+q = "Are you open on New Year's Day?"                      # an example question
 messages = build_prompt(q, retrieve(q, 2))         # its prompt, with two chunks
 for line in messages[1]["content"].split("\n"):    # the user message, line by line
     print(textwrap.fill(line, 78))                 # wrapped to fit the page
@@ -133,7 +134,7 @@ def rag(question, k=3):                            # the whole pipeline
     return ask_model(messages), chunks             # 3. generate the answer
 
 for question in ["How much extra does oat milk cost?",   # four questions,
-                 "Are you open on Diwali?",              # the last one about
+                 "Are you open on New Year's Day?",              # the last one about
                  "How far away will you deliver?",       # something the handbook
                  "Do you sell coffee?"]:                 # never mentions
     answer, chunks = rag(question)                 # run the pipeline
@@ -146,24 +147,25 @@ for question in ["How much extra does oat milk cost?",   # four questions,
 
 # (question, words its chunk must hold, words a right answer may use)
 TESTS = [
-    ("How much extra does oat milk cost?", "10 rupees extra", ["10"]),     # price
-    ("Does the poha have nuts in it?", "cooked with peanuts", ["peanut"]), # nuts
-    ("Are you open on Diwali?", "closed on Diwali", ["closed"]),           # hours
+    ("How much extra does oat milk cost?", "10 coins extra", ["10"]),     # price
+    ("Does the granola have nuts in it?", "cooked with peanuts", ["peanut"]), # nuts
+    # hours
+    ("Are you open on New Year's Day?", "closed on New Year's Day", ["closed"]),
     ("Can I pay by cheque?", "do not accept cheques", ["not", "n't"]),     # paying
     ("Is there a discount for a really big office order?", "10 percent off",
      ["10 percent", "10%"]),                                               # orders
     ("How far away will you deliver?", "within 2 km",
      ["2 km", "2km", "kilomet"]),                                          # area
-    ("What do you do with samosas you don't sell?", "night shelter",
+    ("What do you do with muffins you don't sell?", "night shelter",
      ["shelter"]),                                                         # food
     ("How long can milk be left out?", "more than two hours",
      ["two hours", "2 hours"]),                                            # safety
     ("How much is a ginger chai?", "Ginger chai | 25", ["25"]),            # table
     ("Can I charge my phone?", "two charging points", ["charging"]),       # seats
     ("Can I bring my dog?", "Dogs are welcome", ["bench", "outside"]),     # dogs
-    ("Is anything free when it rains?", "free Parle G biscuit",
+    ("Is anything free when it rains?", "free ginger biscuit",
      ["biscuit"]),                                                         # rain
-    ("What does a new helper do on the first day?", "watching Ravi",
+    ("What does a new helper do on the first day?", "watching Leo",
      ["ravi"]),                                                            # staff
     ("How do I settle a monthly account?", "first Sunday of every month",
      ["first sunday"])]                                                    # accounts
@@ -172,9 +174,9 @@ TESTS = [
 WIFI = ["no wi", "not have wi", "n't have wi", "no internet", "not offer wi",
         "n't offer wi"]                            # end of the list
 TESTS += [                                         # ten harder questions
-    ("Do you take Google Pay?", "UPI", ["upi"]),                           # paying
+    ("Do you take Google Pay?", "contactless", ["contactless"]),      # paying
     ("I'm vegan, what can I put in my chai?", "oat milk", ["oat"]),        # diet
-    ("Is the samosa safe for coeliacs?", "contains gluten",
+    ("Is the muffin safe for coeliacs?", "contains gluten",
      ["gluten", "wheat"]),                                                 # gluten
     ("Can I get Wi-Fi there?", "no wifi", WIFI),                           # seating
     ("When do you shut on a Sunday?", "9 pm", ["9"]),                      # hours
@@ -185,7 +187,7 @@ TESTS += [                                         # ten harder questions
     ("How old is the shop?", "2019", ["2019"]),                            # story
     ("What's in the masala chai?", "cardamom and cloves",
      ["cardamom", "clove"]),                                               # menu
-    ("Is the bun maska salty?", "salted butter", ["salted"])]              # diet
+    ("Is the toast salty?", "salted butter", ["salted"])]              # diet
 print(len(TESTS), "test questions")                # 14 easy plus 10 harder
 
 def evaluate(get_chunks, label):                   # run every test question
@@ -218,8 +220,8 @@ for k in [1, 3]:                                   # one chunk, then three
     show("A: " + answer); print()                  # the answer, then a gap
 
 # weaker rules, to compare against the strict ones
-LOOSE = "You are the helper at Asha's Chai Corner. Use the extracts to help."
-for question in ["Is the poha gluten free?", "Do you sell coffee?"]:   # two tests
+LOOSE = "You are the helper at Maya's Chai Corner. Use the extracts to help."
+for question in ["Is the granola gluten free?", "Do you sell coffee?"]:   # two tests
     chunks = retrieve(question, 3)                 # the same chunks both times
     strict = ask_model(build_prompt(question, chunks))   # with the strict rules
     loose_prompt = build_prompt(question, chunks)  # the same messages...
@@ -232,8 +234,8 @@ for question in ["Is the poha gluten free?", "Do you sell coffee?"]:   # two tes
 # the strict rules plus one extra rule about allergies and diets
 SAFE = RULES + (" Never tell a customer that food is safe for an allergy or"
                 " a diet unless an extract says so in plain words.")   # one more
-for question in ["Is the poha gluten free?",       # the question from before
-                 "Is the samosa safe for coeliacs?"]:   # and one the handbook covers
+for question in ["Is the granola gluten free?",       # the question from before
+                 "Is the muffin safe for coeliacs?"]:   # and one the handbook covers
     messages = build_prompt(question, retrieve(question, 3))   # as before...
     messages[0]["content"] = SAFE                  # ...with the extra rule
     print("Q:", question)                          # the question

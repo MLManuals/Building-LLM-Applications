@@ -8,7 +8,7 @@ This folder holds the code for Chapter 6 of *Building LLM Applications*, the nin
 - `script.py` -- the same code as a plain Python script, in case you would rather run it from the command line.
 - `handbook.md` -- the chai shop's staff handbook that the chapter's app answers from.
 
-**Choosing a model.** The notebook's first step asks whether you have an API key. With a key from Google Gemini (free, no card), OpenAI or Anthropic, it reads the key from Colab Secrets or asks you to paste it, hidden. Without a key, it starts a free open model, Qwen2.5 1.5B Instruct, on your own computer with `transformers serve`, which needs no account (about 3 GB downloaded the first time; a GPU runtime makes it much faster).
+**Choosing a model.** The notebook's first step asks whether you have an API key. With a key from Anthropic (Claude), OpenAI or Google Gemini, it reads the key from Colab Secrets or asks you to paste it, hidden. Without a key, it starts a free open model, Qwen2.5 1.5B Instruct, on your own computer with `transformers serve`, which needs no account (about 3 GB downloaded the first time; a GPU runtime makes it much faster).
 
 The handbook from Chapter 4 is downloaded automatically. The reranker and the embedding model run on your own computer.
 

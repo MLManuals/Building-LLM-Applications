@@ -4,12 +4,12 @@
 import os, subprocess, time, getpass                # settings, programs, waiting, hidden input
 
 PROVIDERS = {                                       # address, small model, larger model, secret
-    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/",
-               "gemini-3.5-flash-lite", "gemini-3.5-flash", "GEMINI_API_KEY"),
+    "anthropic": ("https://api.anthropic.com/v1/",
+                  "claude-haiku-5-5", "claude-sonnet-5-5", "ANTHROPIC_API_KEY"),
     "openai": ("https://api.openai.com/v1/",
                "gpt-4.1-nano", "gpt-4.1-mini", "OPENAI_API_KEY"),
-    "anthropic": ("https://api.anthropic.com/v1/",
-                  "claude-haiku-5-5", "claude-sonnet-5-5", "ANTHROPIC_API_KEY")}
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/",
+               "gemini-3.5-flash-lite", "gemini-3.5-flash", "GEMINI_API_KEY")}
 
 def read_key(secret):                               # Colab Secrets first, else typed in
     try:
@@ -18,9 +18,9 @@ def read_key(secret):                               # Colab Secrets first, else 
     except Exception:
         return getpass.getpass(f"Paste your {secret} (it stays hidden): ")
 
-has_key = input("Do you have an API key for Gemini, OpenAI or Anthropic? (y/n) ")
+has_key = input("Do you have an API key for Anthropic (Claude), OpenAI or Gemini? (y/n) ")
 if has_key.strip().lower().startswith("y"):         # yes: use that company's models
-    provider = input("Which one? (gemini / openai / anthropic) ").strip().lower()
+    provider = input("Which one? (anthropic / openai / gemini) ").strip().lower()
     url, small, large, secret = PROVIDERS[provider] # that company's settings
     os.environ["LLM_API_KEY"] = read_key(secret)    # the key lives only in memory
 else:                                               # no key: a free open model, locally
@@ -41,11 +41,11 @@ print("Using", small, "at", url)
 from openai import OpenAI           # the client that sends our requests
 import textwrap                     # for wrapping long answers
 
-# a client for Gemini; max_retries lets the library wait and retry
+# a client for Claude; max_retries lets the library wait and retry
 # temporary errors for us, as Chapter 1 explained
 client = OpenAI(
     api_key=os.environ["LLM_API_KEY"],   # your key, read from Secrets
-    # the address of Gemini's service, which speaks the OpenAI format
+    # the address of Claude's service, which speaks the OpenAI format
     base_url=os.environ["LLM_BASE_URL"],           # the address chosen in Step 0
     max_retries=6,                  # retry temporary errors up to 6 times
 )                                   # the client is ready
@@ -56,21 +56,21 @@ def show(text):                     # prints an answer neatly
     for paragraph in text.strip().split("\n"):
         print(textwrap.fill(paragraph, width=76))   # one wrapped paragraph
 
-# the shop's menu as a Python dictionary: item name -> price in rupees
+# the shop's menu as a Python dictionary: item name -> price in coins
 MENU = {"masala chai": 30, "ginger chai": 30, "cardamom chai": 35,
-        "samosa": 20, "bun maska": 25, "parle g biscuits": 10}
+        "muffin": 20, "toast": 25, "ginger biscuits": 10}
 
 # the chatbot's rules from Chapter 1, with the menu written into them
-RULES = ("You are the friendly helper at Asha's Chai Corner. Menu: "
-         # turn every menu pair into text like "masala chai 30 rupees"
-         + ", ".join(f"{name} {price} rupees" for name, price in MENU.items())
+RULES = ("You are the friendly helper at Maya's Chai Corner. Menu: "
+         # turn every menu pair into text like "masala chai 30 coins"
+         + ", ".join(f"{name} {price} coins" for name, price in MENU.items())
          + ". Answer in at most two short sentences.")   # the last rule
 show(RULES)                                      # print the finished rules
 
 # three orders, the way real customers might type them
-orders = ["Two masala chai and one samosa, please.",
-          "One ginger chai, two bun maska and a pack of Parle G.",
-          "Three cardamom chai and one samosa. How much?"]
+orders = ["Two masala chai and one muffin, please.",
+          "One ginger chai, two toast and a ginger biscuit.",
+          "Three cardamom chai and one muffin. How much?"]
 replies = []                                     # we keep every reply
 for order in orders:                             # one order at a time
     response = client.chat.completions.create(   # send it to the model
@@ -85,8 +85,8 @@ for order in orders:                             # one order at a time
 import re                                        # Python's pattern matcher
 
 for reply in replies:                            # each of the three replies
-    # look for a number followed by the word "rupees"
-    found = re.search(r"(\d+) rupees", reply)
+    # look for a number followed by the word "coins"
+    found = re.search(r"(\d+) coins", reply)
     # print the number if a match was found, otherwise None
     print(found.group(1) if found else None)
 
@@ -97,7 +97,7 @@ import json                                   # Python's JSON tools
 
 # an order written as a Python dictionary
 order = {"items": [{"name": "masala chai", "quantity": 2},
-                   {"name": "samosa", "quantity": 1}],
+                   {"name": "muffin", "quantity": 1}],
          "total": 80}
 text = json.dumps(order)                      # dictionary -> JSON text
 show(text)                                    # print the JSON text
@@ -106,9 +106,9 @@ print(back["items"][0]["name"], back["total"])   # read single values
 
 # ask for JSON in words only, describing the shape we want
 ASK_JSON = ("Turn the customer's order into JSON with a list called items "
-            "(each with name and quantity) and the total in rupees. Menu: "
-            # the menu again, as "name price rupees" pairs
-            + ", ".join(f"{n} {p} rupees" for n, p in MENU.items()) + ".")
+            "(each with name and quantity) and the total in coins. Menu: "
+            # the menu again, as "name price coins" pairs
+            + ", ".join(f"{n} {p} coins" for n, p in MENU.items()) + ".")
 response = client.chat.completions.create(    # send the request
     model=MODEL,                              # which model answers
     messages=[{"role": "system", "content": ASK_JSON},     # the job
@@ -121,6 +121,16 @@ try:                                          # try something that may fail
     print("parsed fine")                      # we only get here if it worked
 except json.JSONDecodeError as e:             # it is not valid JSON
     print("JSONDecodeError:", e)              # print the error message
+
+try:
+    client.chat.completions.create(
+        model=MODEL,                          # which model answers
+        messages=[{"role": "user", "content": "Turn this order into JSON: "
+                   + orders[0]}],
+        response_format={"type": "json_object"})   # JSON mode
+except Exception as e:                        # Claude refuses the setting
+    print(type(e).__name__, e.status_code)    # the kind of error and its code
+    print(e.message)                          # what the service said
 
 for order_text in orders:                     # the same three orders
     response = client.chat.completions.create(   # send each one
@@ -151,7 +161,7 @@ class Item(BaseModel):                     # one line of the order
 
 class Order(BaseModel):                    # the whole order
     items: list[Item]                      # a list of Item lines
-    total: int                             # the total in rupees
+    total: int                             # the total in coins
 
 response = client.chat.completions.parse(  # parse, not create
     model=MODEL,                           # which model answers
@@ -170,15 +180,21 @@ show(json.dumps(Order.model_json_schema()["$defs"]["Item"]["properties"]))
 # Validating and Repairing Output
 
 from typing import Literal                 # "one of these exact values"
-from pydantic import Field                 # extra rules for a single field
+from pydantic import field_validator       # a rule that Python checks later
 
 # the six exact names a menu item may have
 MenuName = Literal["masala chai", "ginger chai", "cardamom chai",
-                   "samosa", "bun maska", "parle g biscuits"]
+                   "muffin", "toast", "ginger biscuits"]
 
 class Line(BaseModel):                     # one line of the order
     name: MenuName                         # must be an exact menu name
-    quantity: int = Field(ge=1, le=20)     # a whole number from 1 to 20
+    quantity: int                          # a whole number
+
+    @field_validator("quantity")           # a rule for the quantity field
+    def check_quantity(cls, value):
+        if not 1 <= value <= 20:           # only 1 to 20 cups are allowed
+            raise ValueError("quantity must be from 1 to 20")
+        return value                       # the value passed the check
 
 class CleanOrder(BaseModel):               # the whole order, with no total
     items: list[Line]                      # the lines the shop can make
@@ -207,7 +223,7 @@ for text in orders:                        # the same three orders
     print([(line.name, line.quantity) for line in o.items], "->", total(o))
 
 # an order with something the shop does not sell
-o = read_order("One masala chai, one filter coffee and two samosas.")
+o = read_order("One masala chai, one filter coffee and two muffins.")
 print([(line.name, line.quantity) for line in o.items])   # what we can make
 print("not on menu:", o.not_on_menu)                      # what we cannot
 print("total:", total(o))                                 # the bill
@@ -244,11 +260,11 @@ def parse_with_repair(messages, tries=3):     # ask, check, and fix if needed
 # the shape described in words only, with the menu names spelled out
 PLAIN = ("Turn the order into JSON with two keys: items (a list of objects "
          "with name and quantity) and not_on_menu (a list of strings). "
-         "Menu names: masala chai, ginger chai, cardamom chai, samosa, "
-         "bun maska, parle g biscuits.")
+         "Menu names: masala chai, ginger chai, cardamom chai, muffin, "
+         "toast, ginger biscuits.")
 
 # the three earlier orders, plus the one with the filter coffee
-for text in orders + ["One masala chai, one filter coffee and two samosas."]:
+for text in orders + ["One masala chai, one filter coffee and two muffins."]:
     print("ORDER:", text)                      # which order this is
     # ask, check and repair if needed
     o = parse_with_repair([{"role": "system", "content": PLAIN},
@@ -257,9 +273,9 @@ for text in orders + ["One masala chai, one filter coffee and two samosas."]:
     print("  ->", [(l.name, l.quantity) for l in o.items], o.not_on_menu)
 
 # three orders that real customers might send
-for text in ["Two cutting chai and one samosa.",
+for text in ["Two chai lattes and one muffin.",
              "Twenty five masala chai for our office party.",
-             "One chai and one samosa, please."]:
+             "One chai and one muffin, please."]:
     print("ORDER:", text)                      # which order this is
     # ask, check and repair if needed
     o = parse_with_repair([{"role": "system", "content": PLAIN},
@@ -269,11 +285,17 @@ for text in ["Two cutting chai and one samosa.",
 
 # the six exact names a menu item may have
 MenuName = Literal["masala chai", "ginger chai", "cardamom chai",
-                   "samosa", "bun maska", "parle g biscuits"]
+                   "muffin", "toast", "ginger biscuits"]
 
 class Line(BaseModel):                     # one line of the order
     name: MenuName                         # an exact menu name
-    quantity: int = Field(ge=1)            # at least one, with no upper limit
+    quantity: int                          # a whole number
+
+    @field_validator("quantity")           # a rule for the quantity field
+    def check_quantity(cls, value):
+        if value < 1:                      # at least one, with no upper limit
+            raise ValueError("quantity must be at least 1")
+        return value                       # the value passed the check
 
 class SafeOrder(BaseModel):                # the order, with a way to ask
     items: list[Line]                      # what the shop can make
@@ -296,9 +318,9 @@ def read_safely(text):                     # text in, SafeOrder out
     return response.choices[0].message.parsed             # a SafeOrder
 
 # the same three hard orders
-tricky = ["Two cutting chai and one samosa.",
+tricky = ["Two chai lattes and one muffin.",
           "Twenty five masala chai for our office party.",
-          "One chai and one samosa, please."]
+          "One chai and one muffin, please."]
 results = [read_safely(text) for text in tricky]   # read all three orders
 for text, o in zip(tricky, results):               # each order with its result
     print("ORDER:", text)                          # which order this is
@@ -311,7 +333,7 @@ def problems(order):                          # the shop's own rules
         if line.quantity > 20:                # the shop's own rule
             # a large order needs a person to say yes
             found.append(f"{line.quantity} {line.name}: large order, "
-                         "ask Asha to confirm")
+                         "ask Maya to confirm")
     if order.not_on_menu:                     # things the shop cannot make
         found.append("not on the menu: " + ", ".join(order.not_on_menu))
     if order.question:                        # the model was unsure
@@ -329,34 +351,34 @@ for text, o in zip(tricky, results):          # each order with its result
 # twenty orders, each paired with the answer we expect from the reader:
 # (what the customer typed, {menu name: quantity})
 TEST = [
- ("Two masala chai and one samosa.", {"masala chai": 2, "samosa": 1}),
- ("One ginger chai, two bun maska and a pack of Parle G.",
-  {"ginger chai": 1, "bun maska": 2, "parle g biscuits": 1}),
- ("Three cardamom chai and one samosa.", {"cardamom chai": 3, "samosa": 1}),
- ("Four samosas please.", {"samosa": 4}),
+ ("Two masala chai and one muffin.", {"masala chai": 2, "muffin": 1}),
+ ("One ginger chai, two toast and a ginger biscuit.",
+  {"ginger chai": 1, "toast": 2, "ginger biscuits": 1}),
+ ("Three cardamom chai and one muffin.", {"cardamom chai": 3, "muffin": 1}),
+ ("Four muffins please.", {"muffin": 4}),
  ("A masala chai and a ginger chai.", {"masala chai": 1, "ginger chai": 1}),
- ("Five bun maska for the office.", {"bun maska": 5}),
- ("Two cardamom chai, two samosas and two bun maska.",
-  {"cardamom chai": 2, "samosa": 2, "bun maska": 2}),
- ("One Parle G and one masala chai.", {"parle g biscuits": 1, "masala chai": 1}),
+ ("Five toast for the office.", {"toast": 5}),
+ ("Two cardamom chai, two muffins and two toast.",
+  {"cardamom chai": 2, "muffin": 2, "toast": 2}),
+ ("One ginger biscuit and one masala chai.", {"ginger biscuits": 1, "masala chai": 1}),
  ("Six masala chai, no sugar in two of them.", {"masala chai": 6}),
- ("I would like three ginger chai and three samosas.",
-  {"ginger chai": 3, "samosa": 3}),
+ ("I would like three ginger chai and three muffins.",
+  {"ginger chai": 3, "muffin": 3}),
  ("One of each chai, please.",
   {"masala chai": 1, "ginger chai": 1, "cardamom chai": 1}),
- ("Two packs of Parle G biscuits.", {"parle g biscuits": 2}),
- ("A samosa and a cup of cardamom chai.", {"samosa": 1, "cardamom chai": 1}),
+ ("Two ginger biscuits.", {"ginger biscuits": 2}),
+ ("A muffin and a cup of cardamom chai.", {"muffin": 1, "cardamom chai": 1}),
  ("Ten masala chai for a meeting.", {"masala chai": 10}),
- ("Two bun maska and two ginger chai, to take away.",
-  {"bun maska": 2, "ginger chai": 2}),
- ("One samosa, one bun maska, one masala chai.",
-  {"samosa": 1, "bun maska": 1, "masala chai": 1}),
- ("Four cardamom chai and two packs of Parle G.",
-  {"cardamom chai": 4, "parle g biscuits": 2}),
+ ("Two toast and two ginger chai, to take away.",
+  {"toast": 2, "ginger chai": 2}),
+ ("One muffin, one toast, one masala chai.",
+  {"muffin": 1, "toast": 1, "masala chai": 1}),
+ ("Four cardamom chai and two ginger biscuit.",
+  {"cardamom chai": 4, "ginger biscuits": 2}),
  ("Just one ginger chai.", {"ginger chai": 1}),
- ("Three samosas and a masala chai.", {"samosa": 3, "masala chai": 1}),
- ("Two masala chai, three samosas, one bun maska and one Parle G.",
-  {"masala chai": 2, "samosa": 3, "bun maska": 1, "parle g biscuits": 1}),
+ ("Three muffins and a masala chai.", {"muffin": 3, "masala chai": 1}),
+ ("Two masala chai, three muffins, one toast and one ginger biscuit.",
+  {"masala chai": 2, "muffin": 3, "toast": 1, "ginger biscuits": 1}),
 ]
 print(len(TEST), "test orders")               # check how many we wrote
 
@@ -374,18 +396,14 @@ def grade(text, expected):                     # turns a reply into an outcome
     return "correct" if got == expected else "wrong items"   # right or wrong
 
 from collections import Counter               # counts the outcomes
-outcomes = {"plain": [], "JSON mode": [], "schema": []}   # one list per way
+outcomes = {"plain": [], "schema": []}        # one list per way
 for text, expected in TEST:                   # every test order
     msgs = [{"role": "system", "content": PLAIN},    # the same instructions
             {"role": "user", "content": text}]       # and the order
     # 1. ask in words only
     r = client.chat.completions.create(model=MODEL, messages=msgs)
     outcomes["plain"].append(grade(r.choices[0].message.content, expected))
-    # 2. JSON mode
-    r = client.chat.completions.create(model=MODEL, messages=msgs,
-                                       response_format={"type": "json_object"})
-    outcomes["JSON mode"].append(grade(r.choices[0].message.content, expected))
-    # 3. a schema
+    # 2. a schema
     r = client.chat.completions.parse(model=MODEL, messages=msgs,
                                       response_format=CleanOrder)
     outcomes["schema"].append(grade(r.choices[0].message.content, expected))
@@ -396,12 +414,15 @@ for way, results in outcomes.items():         # print a summary for each way
 question = [{"role": "user",
              "content": "Name one snack that goes well with chai. Two words at most."}]
 for temp in [1.0, 0.0]:                        # a normal setting, then zero
-    answers = []                               # the answers at this setting
-    for i in range(3):                         # ask three times at this setting
-        r = client.chat.completions.create(model=MODEL, messages=question,
-                                           temperature=temp)   # the setting
-        answers.append(r.choices[0].message.content.strip())  # keep the answer
-    print(f"temperature {temp}:", answers)     # all three answers together
+    try:
+        answers = []                           # the answers at this setting
+        for i in range(3):                     # ask three times at this setting
+            r = client.chat.completions.create(model=MODEL, messages=question,
+                                               temperature=temp)   # the setting
+            answers.append(r.choices[0].message.content.strip())  # keep it
+        print(f"temperature {temp}:", answers) # all three answers together
+    except Exception as e:                     # some models refuse the setting
+        print(f"temperature {temp}:", type(e).__name__, e.status_code)
 
 
 # Practice and Review

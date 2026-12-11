@@ -158,12 +158,12 @@ print("filter inside the search:", len(r["ids"][0]), "World stories")
 
 SHOP = [   # (text, section, who may see it)
     # prices
-    ("Ginger chai costs 25 rupees and masala chai costs 20.", "Menu", "customer"),
+    ("Ginger chai costs 25 coins and masala chai costs 20.", "Menu", "customer"),
     # an extra charge
-    ("Oat milk costs 10 rupees extra in any chai.", "Diet", "customer"),
-    ("Our poha is cooked with peanuts.", "Diet", "customer"),   # an allergy warning
+    ("Oat milk costs 10 coins extra in any chai.", "Diet", "customer"),
+    ("Our granola is cooked with peanuts.", "Diet", "customer"),   # an allergy warning
     # holidays
-    ("We are closed on Diwali and on the day after Holi.", "Hours", "customer"),
+    ("We are closed on New Year's Day and on 1 May.", "Hours", "customer"),
     # a discount
     ("Orders of more than 50 cups get 10 percent off.", "Orders", "customer"),
     # a staff rule
@@ -204,7 +204,7 @@ size = sum(os.path.getsize(os.path.join(d, f))     # bytes of every saved file
            for d, _, files in os.walk("shop_db") for f in files)   # in the folder
 print(f"{size / 1e6:.1f} MB on disk")              # the folder's size
 
-new = "Oat milk now costs 15 rupees extra in any chai."   # the price went up
+new = "Oat milk now costs 15 coins extra in any chai."   # the price went up
 shop.update(ids=["note1"], documents=[new],        # replace note1 in place
             # and a new vector
             embeddings=model.encode([new], normalize_embeddings=True))

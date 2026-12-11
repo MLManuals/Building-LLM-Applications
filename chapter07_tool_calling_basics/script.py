@@ -4,12 +4,12 @@
 import os, subprocess, time, getpass                # settings, programs, waiting, hidden input
 
 PROVIDERS = {                                       # address, small model, larger model, secret
-    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/",
-               "gemini-3.5-flash-lite", "gemini-3.5-flash", "GEMINI_API_KEY"),
+    "anthropic": ("https://api.anthropic.com/v1/",
+                  "claude-haiku-5-5", "claude-sonnet-5-5", "ANTHROPIC_API_KEY"),
     "openai": ("https://api.openai.com/v1/",
                "gpt-4.1-nano", "gpt-4.1-mini", "OPENAI_API_KEY"),
-    "anthropic": ("https://api.anthropic.com/v1/",
-                  "claude-haiku-5-5", "claude-sonnet-5-5", "ANTHROPIC_API_KEY")}
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/",
+               "gemini-3.5-flash-lite", "gemini-3.5-flash", "GEMINI_API_KEY")}
 
 def read_key(secret):                               # Colab Secrets first, else typed in
     try:
@@ -18,9 +18,9 @@ def read_key(secret):                               # Colab Secrets first, else 
     except Exception:
         return getpass.getpass(f"Paste your {secret} (it stays hidden): ")
 
-has_key = input("Do you have an API key for Gemini, OpenAI or Anthropic? (y/n) ")
+has_key = input("Do you have an API key for Anthropic (Claude), OpenAI or Gemini? (y/n) ")
 if has_key.strip().lower().startswith("y"):         # yes: use that company's models
-    provider = input("Which one? (gemini / openai / anthropic) ").strip().lower()
+    provider = input("Which one? (anthropic / openai / gemini) ").strip().lower()
     url, small, large, secret = PROVIDERS[provider] # that company's settings
     os.environ["LLM_API_KEY"] = read_key(secret)    # the key lives only in memory
 else:                                               # no key: a free open model, locally
@@ -42,7 +42,7 @@ from openai import OpenAI                          # the client that sends reque
 import textwrap                                    # for wrapping long answers
 
 client = OpenAI(                                   # a client for the model's service
-    api_key=os.environ["LLM_API_KEY"],        # your key, read from Secrets
+    api_key=os.environ["LLM_API_KEY"],     # your key, read from Secrets
     base_url=os.environ["LLM_BASE_URL"],           # the address chosen in Step 0
     max_retries=6)                                 # retry temporary errors
 MODEL = os.environ["LLM_MODEL"]                    # chosen in Step 0
@@ -60,21 +60,21 @@ import re                                          # for finding numbers in text
 from collections import Counter                    # counts how often each answer comes
 
 # a real office order, as one long string
-ORDER = ("An office ordered 37 masala chai at 20 rupees, 19 ginger chai at 25 "
-         "rupees, 23 samosas at 15 rupees, 14 poha at 40 rupees and 9 bun maska "
-         "at 30 rupees. 11 of the chais were made with oat milk, which costs 10 "
-         "rupees extra each. Orders of more than 50 cups get 10 percent off the "
+ORDER = ("An office ordered 37 masala chai at 20 coins, 19 ginger chai at 25 "
+         "coins, 23 muffins at 15 coins, 14 granola at 40 coins and 9 toast "
+         "at 30 coins. 11 of the chais were made with oat milk, which costs 10 "
+         "coins extra each. Orders of more than 50 cups get 10 percent off the "
          "whole bill. What is the final bill?")    # a real office order
 answers = Counter()                                # answer -> how many times
 for _ in range(8):                                 # ask the same question 8 times
     reply = ask_model([{"role": "user", "content": # ask without tools
                         # just the number
-                        ORDER + " Reply with just the number of rupees."}])
+                        ORDER + " Reply with just the number of coins."}])
     numbers = re.findall(r"\d[\d,.]*", reply)      # every number in the reply
     answers[numbers[-1].replace(",", "")] += 1     # the last one is the answer
 print(answers)                                     # each answer and its count
 
-for question in ["What is the weather in Pune right now?",   # live information
+for question in ["What is the weather in London right now?",   # live information
                  "What is the date today?"]:                 # and today's date
     print("Q:", question)                          # the question
     show("A: " + ask_model([{"role": "user", "content": question}]))   # reply
@@ -83,14 +83,14 @@ for question in ["What is the weather in Pune right now?",   # live information
 # Defining a Tool the Model Can Call
 
 MENU = {"masala chai": 20, "ginger chai": 25, "cardamom chai": 25,   # item -> price
-        "samosa": 15, "bun maska": 30, "poha": 40} # prices from the handbook
-OAT_MILK = 10                                      # extra rupees per oat milk chai
+        "muffin": 15, "toast": 30, "granola": 40} # prices from the handbook
+OAT_MILK = 10                                      # extra coins per oat milk chai
 CHAIS = {"masala chai", "ginger chai", "cardamom chai"}   # items counted as cups
 
 def bill_total(items, oat_milk_cups=0):            # the exact bill, in Python
     subtotal, cups = 0, 0                          # running total, cups of chai
     for line in items:                             # each {"item": .., "quantity": ..}
-        name = line["item"].lower().rstrip("s")    # "Samosas" -> "samosa"
+        name = line["item"].lower().rstrip("s")    # "Muffins" -> "muffin"
         if name not in MENU:                       # not something the shop sells
             return {"error": f"{line['item']} is not on the menu"}   # say so
         subtotal += MENU[name] * line["quantity"]  # price times quantity
@@ -102,17 +102,17 @@ def bill_total(items, oat_milk_cups=0):            # the exact bill, in Python
 
 print(bill_total([{"item": "masala chai", "quantity": 37},   # the office order
                   {"item": "ginger chai", "quantity": 19},   # each item
-                  {"item": "samosas", "quantity": 23},   # and how many
-                  {"item": "poha", "quantity": 14},   # of it
+                  {"item": "muffins", "quantity": 23},   # and how many
+                  {"item": "granola", "quantity": 14},   # of it
                   # with oat milk
-                  {"item": "bun maska", "quantity": 9}], oat_milk_cups=11))
+                  {"item": "toast", "quantity": 9}], oat_milk_cups=11))
 
 BILL_TOOL = {                                      # how the model learns about it
     "type": "function",                            # a tool that is a function
     "function": {                                  # its details
         "name": "bill_total",                      # the name the model will use
         # what it does, in words
-        "description": ("Work out the exact bill for an order at Asha's Chai "
+        "description": ("Work out the exact bill for an order at Maya's Chai "
                         "Corner, with the oat milk extra and any discount."),
         "parameters": {                            # the inputs, as a JSON schema
             "type": "object",                      # a set of named inputs
@@ -158,9 +158,9 @@ final = client.chat.completions.create(            # ask the model again
 show(final.choices[0].message.content)             # its answer to the customer
 
 # the standing rules for the bot
-RULES = ("You are the helper at Asha's Chai Corner. Always use a tool for "
+RULES = ("You are the helper at Maya's Chai Corner. Always use a tool for "
          "prices, bills, sums and weather, and never work out numbers yourself. "
-         "On rainy days every hot chai comes with a free Parle G biscuit. "
+         "On rainy days every hot chai comes with a free ginger biscuit. "
          "Answer in one or two short sentences.")  # standing rules for the bot
 
 # the call and response loop
@@ -193,9 +193,9 @@ def chat_with_tools(question, tools, functions, max_steps=5, trace=True):
 TOOLS = [BILL_TOOL]                                # the descriptions for the model
 FUNCTIONS = {"bill_total": bill_total}             # name -> the real function
 # three questions: a bill,
-for question in ["Two masala chai with oat milk and a samosa, please. How much?",
+for question in ["Two masala chai with oat milk and a muffin, please. How much?",
                  "Are you open on Sundays?",       # needs no tool at all
-                 "Three coffees and a poha, how much is that?"]:   # not on the menu
+                 "Three coffees and a granola, how much is that?"]:   # not on the menu
     print("Q:", question)                          # the question
     show("A: " + chat_with_tools(question, TOOLS, FUNCTIONS)); print()   # the answer
 
@@ -231,7 +231,7 @@ def get_weather(city):                             # live weather from Open-Mete
             # the sky in words
             "sky": CODES.get(now["weather_code"], f"code {now['weather_code']}")}
 
-print(get_weather("Pune"))                         # try it directly
+print(get_weather("London"))                         # try it directly
 
 import ast, operator                               # read a sum safely, without eval
 
@@ -262,7 +262,7 @@ WEATHER_TOOL = {"type": "function", "function": {  # the weather tool's descript
     "description": "Get the weather right now in a city.",   # what it does
     "parameters": {"type": "object",               # its inputs
                    "properties": {"city": {"type": "string",
-                                           "description": "A city name, like Pune"}},
+                                           "description": "A city name, like London"}},
                    "required": ["city"]}}}         # city is needed
 CALC_TOOL = {"type": "function", "function": {     # the calculator's description
     "name": "calculate",                           # its name
@@ -277,20 +277,20 @@ FUNCTIONS = {"bill_total": bill_total, "get_weather": get_weather,   # name -> f
              "calculate": calculate}               # and the code behind each
 
 # weather and a rule
-for question in ["Is it raining in Mumbai right now? Do I get anything free?",
-                 "Is it warmer in Shimla or in Chennai at the moment?",   # two cities
+for question in ["Is it raining in Lisbon right now? Do I get anything free?",
+                 "Is it warmer in London or in Sydney at the moment?",   # two cities
                  # a percentage
-                 "If the bill is 2250 rupees, what is an 18 percent tip?"]:
+                 "If the bill is 2250 coins, what is an 18 percent tip?"]:
     print("Q:", question)                          # the question
     show("A: " + chat_with_tools(question, TOOLS, FUNCTIONS)); print()   # the answer
 
 totals = Counter()                                 # answers with tools this time
 for _ in range(8):                                 # the same 8 tries as before
-    reply = chat_with_tools(ORDER, TOOLS, FUNCTIONS, trace=False)   # quietly
+    # the same instruction as before, asking for just the number
+    reply = chat_with_tools(ORDER + " Reply with just the number of coins.",
+                            TOOLS, FUNCTIONS, trace=False)   # quietly
     numbers = re.findall(r"\d[\d,.]*", reply)      # every number in the reply
-    # the biggest number
-    totals[max(numbers, key=lambda n: float(n.replace(",", "").rstrip(".")))
-           .replace(",", "").rstrip(".")] += 1     # the biggest is the bill
+    totals[numbers[-1].replace(",", "")] += 1      # the last one is the answer
 print(totals)                                      # each answer and its count
 
 
